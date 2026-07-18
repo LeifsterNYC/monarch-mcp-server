@@ -66,11 +66,13 @@ async def monarch_logout() -> str:
 async def check_auth_status() -> str:
     """Check if already authenticated with Monarch Money."""
     try:
-        token = secure_session.load_token()
-        if token:
+        session = secure_session.load_session()
+        if session and session.get("cookies"):
+            status = "✅ Authenticated (browser cookie session in secure storage)\n"
+        elif session and session.get("token"):
             status = "✅ Authentication token found in secure keyring storage\n"
         else:
-            status = "❌ No authentication token found in keyring\n"
+            status = "❌ No authentication session found in keyring\n"
 
         email = os.getenv("MONARCH_EMAIL")
         if email:
@@ -89,10 +91,12 @@ async def check_auth_status() -> str:
 async def debug_session_loading() -> str:
     """Debug keyring session loading issues."""
     try:
-        token = secure_session.load_token()
-        if token:
+        session = secure_session.load_session()
+        if session and session.get("cookies"):
+            return "✅ Cookie session found in keyring."
+        if session and session.get("token"):
             return "✅ Token found in keyring."
-        return "❌ No token found in keyring. Run login_setup.py to authenticate."
+        return "❌ No session found in keyring. Run login_setup.py to authenticate."
     except Exception as e:
         logger.exception("Keyring access failed")
         return f"❌ Keyring access failed: {type(e).__name__}: {e}"

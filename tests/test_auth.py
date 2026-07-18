@@ -115,18 +115,18 @@ class TestDebugSessionLoading:
         from monarch_mcp_server.tools import auth as tools_auth
 
         with patch(
-            "monarch_mcp_server.tools.auth.secure_session.load_token",
+            "monarch_mcp_server.tools.auth.secure_session.load_session",
             return_value=None,
         ):
             result = asyncio.run(tools_auth.debug_session_loading())
-        assert "No token" in result
+        assert "No session" in result
 
     def test_token_present_does_not_leak_length(self):
         from monarch_mcp_server.tools import auth as tools_auth
 
         with patch(
-            "monarch_mcp_server.tools.auth.secure_session.load_token",
-            return_value="a-secret-token-value",
+            "monarch_mcp_server.tools.auth.secure_session.load_session",
+            return_value={"token": "a-secret-token-value", "auth_mode": "token"},
         ):
             result = asyncio.run(tools_auth.debug_session_loading())
         assert "Token found" in result
@@ -137,7 +137,7 @@ class TestDebugSessionLoading:
         from monarch_mcp_server.tools import auth as tools_auth
 
         with patch(
-            "monarch_mcp_server.tools.auth.secure_session.load_token",
+            "monarch_mcp_server.tools.auth.secure_session.load_session",
             side_effect=RuntimeError("keyring backend unavailable"),
         ):
             result = asyncio.run(tools_auth.debug_session_loading())
@@ -163,3 +163,36 @@ class TestElicitNotSupported:
         result = asyncio.run(auth.login_with_token_interactive(ctx))
         assert "1.10" in result
         no_session_save.save_token.assert_not_called()
+
+
+class TestAuthStatusCookieSession:
+    """Cookie-mode sessions (no token) must still report as authenticated."""
+
+    def test_check_auth_status_cookie_session(self):
+        from monarch_mcp_server.tools import auth as tools_auth
+
+        with patch(
+            "monarch_mcp_server.tools.auth.secure_session.load_session",
+            return_value={
+                "cookies": {"session_id": "abc", "csrftoken": "xyz"},
+                "auth_mode": "cookie",
+            },
+        ):
+            result = asyncio.run(tools_auth.check_auth_status())
+        assert "✅" in result
+        assert "❌" not in result
+        assert "abc" not in result
+
+    def test_debug_session_loading_cookie_session(self):
+        from monarch_mcp_server.tools import auth as tools_auth
+
+        with patch(
+            "monarch_mcp_server.tools.auth.secure_session.load_session",
+            return_value={
+                "cookies": {"session_id": "abc", "csrftoken": "xyz"},
+                "auth_mode": "cookie",
+            },
+        ):
+            result = asyncio.run(tools_auth.debug_session_loading())
+        assert "✅" in result
+        assert "abc" not in result
